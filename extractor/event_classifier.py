@@ -54,14 +54,23 @@ def _extract_after(line: str, prefix: str) -> str:
 
 
 def _first_json_object(line: str) -> dict | None:
-    """Find the first '{' in *line* and try to parse a JSON object from there."""
+    """Find the first '{' in *line* and try to parse a JSON object from there.
+
+    Uses raw_decode so trailing text after the JSON object is ignored.
+    """
     idx = line.find("{")
     if idx == -1:
         return None
     try:
-        return json.loads(line[idx:])
+        obj, _ = json.JSONDecoder().raw_decode(line, idx)
+        return obj if isinstance(obj, dict) else None
     except json.JSONDecodeError:
         return None
+
+
+def _strip_timestamp(line: str) -> str:
+    """Remove a leading '[Weekday Mon DD HH:MM:SS YYYY] ' prefix if present."""
+    return re.sub(r'^\[\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}\]\s*', '', line)
 
 
 def _build_summary(event_type: str, raw_line: str, matched_keyword: str) -> str:
@@ -81,7 +90,7 @@ def _build_summary(event_type: str, raw_line: str, matched_keyword: str) -> str:
             # Remove "; 0x..." suffix if present
             tail = re.sub(r'\s*;\s*0x[0-9a-fA-F]+.*$', '', tail).strip()
             return tail
-        return raw_line[:80]
+        return _strip_timestamp(raw_line)[:80]
 
     if event_type == "HANDLE_DETACH":
         return "Handle detached"
@@ -132,8 +141,7 @@ def _build_summary(event_type: str, raw_line: str, matched_keyword: str) -> str:
         return matched_keyword
 
     # UNKNOWN — strip leading timestamp prefix and return first 80 chars
-    stripped = re.sub(r'^\[\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}\]\s*', '', raw_line)
-    return stripped[:80]
+    return _strip_timestamp(raw_line)[:80]
 
 
 def classify(raw_line: str, timestamp: str) -> "LogEvent":

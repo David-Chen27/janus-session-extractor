@@ -213,6 +213,46 @@ class TestPublish:
 
 
 # ---------------------------------------------------------------------------
+# Trailing-text JSON parsing (regression: _first_json_object with extra text)
+# ---------------------------------------------------------------------------
+class TestTrailingTextJson:
+    """JSON embedded in a line that has extra text after the closing brace."""
+
+    def test_join_with_trailing_text(self):
+        """JOIN line: JSON followed by extra text must still be parsed correctly."""
+        json_part = '{"janus":"message","body":{"request":"join","room":42,"display":"Bob"}}'
+        line = _line(json_part + " extra trailing text ignored")
+        ev = classify(line, TS)
+        assert ev.event_type == "JOIN"
+        assert ev.summary == "room: 42, display: Bob"
+
+    def test_publish_with_trailing_text(self):
+        """PUBLISH line: JSON followed by extra text must still be parsed correctly."""
+        json_part = '{"janus":"message","body":{"request":"publish","audio":true,"video":false}}'
+        line = _line(json_part + " some extra suffix")
+        ev = classify(line, TS)
+        assert ev.event_type == "PUBLISH"
+        assert ev.summary == "audio: True, video: False"
+
+
+# ---------------------------------------------------------------------------
+# HANDLE_CREATED fallback without ": " must not include timestamp
+# ---------------------------------------------------------------------------
+class TestHandleCreatedFallback:
+    def test_fallback_strips_timestamp(self):
+        """When no ': ' separator exists, fallback must not start with the log header."""
+        # Craft a line where rfind(": ") returns -1 — use a body with no ": " at all
+        body = "Creating new handle in session no-colon-sep-here"
+        line = _line(body)
+        ev = classify(line, TS)
+        assert ev.event_type == "HANDLE_CREATED"
+        # Summary must NOT contain the bracketed timestamp header
+        assert not ev.summary.startswith("[")
+        # Summary should start with content after the header
+        assert ev.summary.startswith("Creating")
+
+
+# ---------------------------------------------------------------------------
 # WEBRTC_UP
 # ---------------------------------------------------------------------------
 class TestWebrtcUp:
