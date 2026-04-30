@@ -5,6 +5,8 @@ Usage:
     from extractor.formatter import format_raw, format_summary
 """
 
+import re
+
 from extractor.event_classifier import LogEvent
 
 _SEPARATOR = "=" * 84
@@ -22,8 +24,6 @@ def format_raw(events: list[LogEvent]) -> str:
 
 def _first_valid_date(events: list[LogEvent]) -> str:
     """Return the date string inferred from the first event that has a timestamp."""
-    import re
-
     date_pattern = re.compile(
         r'\[\w{3} (\w{3})\s+(\d{1,2}) \d{2}:\d{2}:\d{2} (\d{4})\]'
     )
@@ -97,18 +97,14 @@ def format_summary(
             if not keepalive_emitted:
                 keepalive_emitted = True
                 # Build collapsed KEEPALIVE row
-                if keepalive_events:
-                    first_ts = keepalive_events[0].timestamp
-                    last_ts = keepalive_events[-1].timestamp
-                    count = len(keepalive_events)
-                    if count == 1 or first_ts == last_ts:
-                        time_col = first_ts
-                    else:
-                        time_col = f"{first_ts}–{last_ts}"
-                    summary_col = f"(recurring, {count} total)"
+                first_ts = keepalive_events[0].timestamp
+                last_ts = keepalive_events[-1].timestamp
+                count = len(keepalive_events)
+                if count == 1 or first_ts == last_ts:
+                    time_col = first_ts
                 else:
-                    time_col = ev.timestamp
-                    summary_col = "(recurring, 1 total)"
+                    time_col = f"{first_ts}–{last_ts}"
+                summary_col = f"(recurring, {count} total)"
                 rows.append((time_col, "KEEPALIVE", summary_col))
             # Skip subsequent KEEPALIVE events (already collapsed)
             continue
@@ -117,18 +113,14 @@ def format_summary(
             if not rtcp_emitted:
                 rtcp_emitted = True
                 # Build collapsed RTCP/NACK row
-                if rtcp_events:
-                    first_ts = rtcp_events[0].timestamp
-                    last_ts = rtcp_events[-1].timestamp
-                    count = len(rtcp_events)
-                    if count == 1 or first_ts == last_ts:
-                        time_col = first_ts
-                    else:
-                        time_col = f"{first_ts}–{last_ts}"
-                    summary_col = f"(recurring, {count} total)"
+                first_ts = rtcp_events[0].timestamp
+                last_ts = rtcp_events[-1].timestamp
+                count = len(rtcp_events)
+                if count == 1 or first_ts == last_ts:
+                    time_col = first_ts
                 else:
-                    time_col = ev.timestamp
-                    summary_col = "(recurring, 1 total)"
+                    time_col = f"{first_ts}–{last_ts}"
+                summary_col = f"(recurring, {count} total)"
                 rows.append((time_col, "RTCP/NACK", summary_col))
             continue
 
