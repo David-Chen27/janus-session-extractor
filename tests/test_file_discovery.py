@@ -5,11 +5,6 @@ Tests for extractor.file_discovery.discover_files
 import pytest
 from pathlib import Path
 
-# Allow importing from the extractor package without an __init__.py by adding
-# the worktree root to sys.path via conftest, or via direct import here.
-import sys
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
 from extractor.file_discovery import discover_files
 
 
@@ -125,3 +120,32 @@ class TestDiscoverFiles:
         _touch(tmp_path / "janus.log.1")
         result = discover_files(tmp_path)
         assert result == [rotated, active]
+
+    def test_path_is_file_raises_not_a_directory(self, tmp_path):
+        """I-2: passing a regular file instead of a directory raises NotADirectoryError."""
+        regular_file = _touch(tmp_path / "janus.log")
+        with pytest.raises(NotADirectoryError):
+            discover_files(regular_file)
+
+    def test_not_a_directory_error_message_contains_path(self, tmp_path):
+        """I-2: the error message should include the offending path."""
+        regular_file = _touch(tmp_path / "janus.log")
+        with pytest.raises(NotADirectoryError, match=str(regular_file)):
+            discover_files(regular_file)
+
+    def test_subdirectory_with_matching_name_is_ignored(self, tmp_path):
+        """M-4: a subdirectory whose name matches the rotated pattern must be excluded."""
+        # Create a subdirectory that looks like a rotated log file
+        subdir = tmp_path / "janus.log-202401010000.gz"
+        subdir.mkdir()
+        # Also create a real rotated log file so the result is non-trivial
+        real_file = _touch(tmp_path / "janus.log-202402010000.gz")
+        result = discover_files(tmp_path)
+        assert result == [real_file]
+
+    def test_subdirectory_named_active_log_is_ignored(self, tmp_path):
+        """M-4: a subdirectory named 'janus.log' must not appear in the result."""
+        subdir = tmp_path / "janus.log"
+        subdir.mkdir()
+        result = discover_files(tmp_path)
+        assert result == []

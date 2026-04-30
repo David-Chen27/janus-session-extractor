@@ -47,18 +47,25 @@ def discover_files(log_dir: str | Path) -> list[Path]:
     if not log_dir.exists():
         raise FileNotFoundError(f"Log directory does not exist: {log_dir}")
 
+    if not log_dir.is_dir():
+        raise NotADirectoryError(f"Path is not a directory: {log_dir}")
+
     rotated: list[Path] = []
-    active: list[Path] = []
+    active: Path | None = None
 
     for entry in log_dir.iterdir():
         # Skip symbolic links
         if entry.is_symlink():
             continue
 
+        # Skip directories (e.g. a subdir named janus.log-YYYYMMDDHHNN)
+        if not entry.is_file():
+            continue
+
         name = entry.name
 
         if name == _ACTIVE_NAME:
-            active.append(entry)
+            active = entry
         elif _ROTATED_PATTERN.match(name):
             rotated.append(entry)
         # else: unrecognised filename — ignore
@@ -66,4 +73,4 @@ def discover_files(log_dir: str | Path) -> list[Path]:
     # Sort rotated files lexicographically (== chronologically for fixed-width timestamp)
     rotated.sort(key=lambda p: p.name)
 
-    return rotated + active
+    return rotated + ([active] if active is not None else [])
