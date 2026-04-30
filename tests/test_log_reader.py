@@ -3,13 +3,9 @@ Unit tests for extractor.log_reader.read_lines.
 """
 
 import gzip
-import sys
 from pathlib import Path
 
 import pytest
-
-# Allow importing from the extractor package without an __init__.py
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from extractor.log_reader import read_lines
 
@@ -149,10 +145,10 @@ class TestGzip:
 class TestErrors:
     def test_file_not_found(self, tmp_path):
         missing = tmp_path / "nonexistent.log"
-        with pytest.raises(FileNotFoundError):
+        with pytest.raises(FileNotFoundError, match=str(missing)):
             list(read_lines(missing))
 
     def test_gz_file_not_found(self, tmp_path):
         missing = tmp_path / "nonexistent.log.gz"
-        with pytest.raises(FileNotFoundError):
+        with pytest.raises(FileNotFoundError, match=str(missing)):
             list(read_lines(missing))
