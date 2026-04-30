@@ -18,7 +18,8 @@ _HANDLE_RE = re.compile(r'Creating new handle in session \S+: (\d{10,20})')
 
 # Regex to extract WSS pointer from session association lines.
 # Example: "[...] [WSS-0x7c01a800ff50] Got session: 5403822363464006"
-_WSS_RE = re.compile(r'\[(WSS-0x[0-9a-f]+)\]')
+# Note: Accepts both lowercase and uppercase hex digits, as C printf may output either.
+_WSS_RE = re.compile(r'\[(WSS-0x[0-9a-fA-F]+)\]')
 
 
 def scan(

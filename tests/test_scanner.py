@@ -152,6 +152,21 @@ class TestScanPass1WssPointers:
         _, _, wss_pointers = scan(SESSION_ID, [log])
         assert wss_pointers == set()
 
+    def test_extracts_wss_pointer_with_uppercase_hex(self, tmp_path):
+        # C printf may output uppercase hex, e.g. 0x7C01A800FF50
+        wss_uppercase = "WSS-0x7C01A800FF50"
+        log = _write_log(
+            tmp_path / "janus.log",
+            [
+                _ts_line(
+                    "10:00:00",
+                    f"[{wss_uppercase}] Got session: {SESSION_ID}"
+                ),
+            ],
+        )
+        _, _, wss_pointers = scan(SESSION_ID, [log])
+        assert wss_uppercase in wss_pointers
+
 
 class TestScanPass2Matches:
 
