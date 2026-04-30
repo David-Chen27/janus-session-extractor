@@ -19,17 +19,17 @@ from extractor.scanner import scan
 # Filter group definitions
 # ---------------------------------------------------------------------------
 
-FILTER_GROUPS: dict[str, set[str] | None] = {
+FILTER_GROUPS: dict[str, set[str]] = {
     "session":    {"SESSION_CREATED", "SESSION_DESTROYED", "JOIN"},
     "handle":     {"HANDLE_CREATED", "HANDLE_DETACH", "RESOURCE_CLEANUP"},
     "keepalive":  {"KEEPALIVE"},
     "webrtc":     {"PUBLISH", "WEBRTC_UP", "ICE_STATE"},
     "disconnect": {"ICE_STATE", "WS_CLOSED", "RESOURCE_CLEANUP"},
     "rtcp":       {"RTCP", "NACK"},
-    "all":        None,  # None means no filtering
+    # "all" is handled as a special case (no filtering); not looked up in this dict
 }
 
-_VALID_FILTERS = set(FILTER_GROUPS.keys())
+_VALID_FILTERS = set(FILTER_GROUPS.keys()) | {"all"}
 
 _SESSION_RE = re.compile(r'^[0-9]{10,20}$')
 
@@ -202,24 +202,13 @@ def main(argv: list[str] | None = None) -> None:
 
     # Apply filter if requested
     if filter_groups:
-        # Build the union of allowed event_types from all requested groups
-        # If any group is "all" (None), skip filtering entirely
+        # If "all" is in the requested groups, keep everything.
+        # Otherwise build the union of allowed event_types and filter.
         if "all" not in filter_groups:
             allowed_types: set[str] = set()
             for g in filter_groups:
-                group_types = FILTER_GROUPS[g]
-                if group_types is None:
-                    # "all" — allow everything
-                    allowed_types = None
-                    break
-                allowed_types |= group_types
-
-            if allowed_types is not None:
-                events = [
-                    ev for ev in events
-                    if set(ev.filter_groups) & allowed_types
-                    or ev.event_type in allowed_types
-                ]
+                allowed_types |= FILTER_GROUPS[g]
+            events = [ev for ev in events if ev.event_type in allowed_types]
 
     # After filtering, if no events remain treat as no matches
     if not events:
